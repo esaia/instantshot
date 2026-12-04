@@ -137,6 +137,104 @@ function drawBlurredBackground(
   ctx.restore();
 }
 
+/** Pre-rendered drop shadows, most recent first (the preview's and the export's). */
+const shadowCache: { key: string; canvas: HTMLCanvasElement; margin: number; down: number }[] = [];
+
+/**
+ * The frame's drop shadow (sizes in output pixels). Rendered once into a sprite and reused while
+ * only its position changes (padding, aspect, background), since a large blur is expensive. A
+ * blur has no fine detail, so the sprite is rendered at up to 4× fewer pixels and scaled up.
+ */
+function drawShadow(
+  ctx: CanvasRenderingContext2D,
+  style: EditorStyle,
+  frame: Box,
+  radius: number,
+  s: number,
+): void {
+  const blur = style.shadow * s;
+  const offset = blur * 0.3;
+  const w = frame.w * s;
+  const h = frame.h * s;
+  const key = `${w}|${h}|${radius * s}|${blur}|${style.shadowOpacity}`;
+  let hit = shadowCache.find((e) => e.key === key);
+  if (hit) {
+    shadowCache.splice(shadowCache.indexOf(hit), 1);
+  } else {
+    // A Gaussian shadow (sigma = blur / 2) fades out within 1.5 × blur.
+    const margin = Math.ceil(blur * 1.5) + 2;
+    const down = Math.min(4, Math.max(1, blur / 12));
+    const canvas = makeCanvas(
+      Math.ceil((w + margin * 2) / down),
+      Math.ceil((h + margin * 2 + offset) / down),
+    );
+    const sctx = context2d(canvas);
+    // Cast from a shape off to the left, so only its shadow lands on the sprite.
+    const away = canvas.width + 16;
+    sctx.setTransform(1 / down, 0, 0, 1 / down, 0, 0);
+    sctx.shadowColor = `rgba(0, 0, 0, ${style.shadowOpacity})`;
+    sctx.shadowBlur = blur / down;
+    sctx.shadowOffsetX = away;
+    sctx.shadowOffsetY = offset / down;
+    sctx.fillStyle = "#000";
+    sctx.beginPath();
+    sctx.roundRect(margin - away * down, margin, w, h, radius * s);
+    sctx.fill();
+    hit = { key, canvas, margin, down };
+  }
+  shadowCache.unshift(hit);
+  shadowCache.length = Math.min(shadowCache.length, 2);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(
+    hit.canvas,
+    frame.x * s - hit.margin,
+    frame.y * s - hit.margin,
+    hit.canvas.width * hit.down,
+    hit.canvas.height * hit.down,
+  );
+  ctx.restore();
+}
+
+interface Level {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+}
+
+/** Each screenshot's half, quarter, … size copies, made on first use. */
+const sourceLevels = new WeakMap<SourceImage, Level[]>();
+
+/**
+ * The screenshot at a size suited to drawing it at `ratio` output px per source px: shrinking a
+ * full-resolution capture far on every preview frame is slow, so the preview draws a copy at
+ * most 2× larger than needed. Exports (ratio ≈ 1) use the original.
+ */
+function sourceLevel(source: SourceImage, ratio: number): Level {
+  let levels = sourceLevels.get(source);
+  if (!levels) {
+    levels = [{ image: source.bitmap, width: source.width, height: source.height }];
+    sourceLevels.set(source, levels);
+  }
+  let w = source.width;
+  let h = source.height;
+  for (let i = 1; ratio <= 0.5 ** i && Math.min(w, h) >= 128; i++) {
+    w = Math.ceil(w / 2);
+    h = Math.ceil(h / 2);
+    if (!levels[i]) {
+      const canvas = makeCanvas(w, h);
+      const c = context2d(canvas);
+      c.imageSmoothingQuality = "high";
+      c.drawImage(levels[i - 1].image, 0, 0, w, h);
+      levels[i] = { image: canvas, width: w, height: h };
+    }
+  }
+  const index = Math.min(levels.length - 1, Math.max(0, Math.floor(-Math.log2(ratio))));
+  return levels[index];
+}
+
 const isRedaction = (a: Annotation) => a.type === "blur" || a.type === "pixelate";
 
 /** Renders `doc` into `ctx`, whose canvas must be `layout × opts.scale` pixels. */
@@ -166,18 +264,7 @@ export function renderComposition(
     drawBackground(ctx, style, assets, layout.width, layout.height);
   }
 
-  // Shadow: cast by an opaque copy of the frame (shadow sizes are in output pixels).
-  if (style.shadow > 0 && style.shadowOpacity > 0) {
-    ctx.save();
-    ctx.shadowColor = `rgba(0, 0, 0, ${style.shadowOpacity})`;
-    ctx.shadowBlur = style.shadow * s;
-    ctx.shadowOffsetY = style.shadow * 0.3 * s;
-    ctx.fillStyle = source.edgeColor;
-    ctx.beginPath();
-    ctx.roundRect(frame.x, frame.y, frame.w, frame.h, radius);
-    ctx.fill();
-    ctx.restore();
-  }
+  if (style.shadow > 0 && style.shadowOpacity > 0) drawShadow(ctx, style, frame, radius, s);
 
   // Frame contents, clipped to the rounded window.
   ctx.save();
@@ -189,7 +276,20 @@ export function renderComposition(
   ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
   if (style.chrome !== "none") drawChrome(ctx, frame, layout.chromeHeight, style.chrome);
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source.bitmap, crop.x, crop.y, crop.w, crop.h, image.x, image.y, image.w, image.h);
+  const level = sourceLevel(source, (s * image.w) / crop.w);
+  const fx = level.width / source.width;
+  const fy = level.height / source.height;
+  ctx.drawImage(
+    level.image,
+    crop.x * fx,
+    crop.y * fy,
+    crop.w * fx,
+    crop.h * fy,
+    image.x,
+    image.y,
+    image.w,
+    image.h,
+  );
 
   // From here on draw in source pixels.
   const k = image.w / crop.w;

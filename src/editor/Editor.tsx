@@ -215,10 +215,13 @@ export function Editor() {
     return next;
   }, [doc, assets]);
 
+  // Not while a slider or shape is being dragged: the full-size render blocks for a moment.
+  const dragging = state.history.openKey !== null;
   useEffect(() => {
+    if (dragging) return;
     const id = setTimeout(() => rendered(), PRERENDER_DELAY);
     return () => clearTimeout(id);
-  }, [rendered]);
+  }, [rendered, dragging]);
 
   const run = async (task: (png: Uint8Array) => Promise<Toast | null>) => {
     const r = rendered();
