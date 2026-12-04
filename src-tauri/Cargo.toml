@@ -32,7 +32,7 @@ tauri-plugin-single-instance = "2.5.3"
 thiserror = "2.0.21"
 log = "0.4.34"
 tauri-plugin-log = "2.10.1"
-tokio = { version = "1.53.2", features = ["time", "sync"] }
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "time", "sync"] }
 tauri-plugin-dialog = "2.7.3"
 drag = "2.1.1"
 tauri-plugin-updater = "2.12.0"

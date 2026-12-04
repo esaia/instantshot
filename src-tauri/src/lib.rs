@@ -10,6 +10,7 @@ mod geometry;
 mod ocr;
 mod overlay;
 mod permissions;
+mod runtime;
 mod settings;
 mod shortcuts;
 mod tray;
@@ -40,6 +41,7 @@ struct ShortcutPaused(AtomicBool);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    runtime::install();
     tauri::Builder::default()
         // Must be registered first so a second launch exits before doing any work.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
