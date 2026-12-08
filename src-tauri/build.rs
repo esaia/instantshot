@@ -25,6 +25,8 @@ const COMMANDS: &[&str] = &[
     "open_permission_settings",
     "restart_app",
     "check_for_updates",
+    "update_status",
+    "install_update",
     // Screenshot editor window
     "editor_image",
     "editor_markup",

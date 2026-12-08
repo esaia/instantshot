@@ -129,6 +129,11 @@ export const previewApi = {
     resolve<LanguageStatus>({ available: true, languages: ["en-US", "fr-FR", "de-DE", "ja-JP"] }),
   restartApp: () => resolve<void>(undefined),
   checkForUpdates: () => resolve<void>(undefined),
+  updateStatus: () =>
+    resolve<string | null>(
+      new URLSearchParams(window.location.search).has("update") ? "9.9.9" : null,
+    ),
+  installUpdate: () => new Promise<void>((done) => setTimeout(done, 1500)),
 
   editorImage: () => resolve(encodeRawFrame(sampleScreenshot())),
   editorMarkup: () => resolve<unknown[]>([]),

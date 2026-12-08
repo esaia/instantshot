@@ -353,6 +353,20 @@ pub fn check_for_updates(app: AppHandle) {
     crate::updater::check_now(&app);
 }
 
+/// The version waiting to be installed, if a check found one (also re-checks when stale).
+#[tauri::command]
+pub fn update_status(app: AppHandle) -> Option<String> {
+    crate::updater::pending_version(&app)
+}
+
+/// Installs the found update and restarts into it; returns only if that failed.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), AppError> {
+    crate::updater::install_pending(&app)
+        .await
+        .map_err(AppError::msg)
+}
+
 fn os_description() -> String {
     #[cfg(target_os = "macos")]
     {

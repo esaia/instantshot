@@ -110,6 +110,8 @@ pub fn run() {
             commands::open_permission_settings,
             commands::restart_app,
             commands::check_for_updates,
+            commands::update_status,
+            commands::install_update,
             commands::editor_image,
             commands::editor_markup,
             commands::editor_ready,

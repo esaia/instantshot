@@ -17,6 +17,9 @@ const QUIT: &str = "quit";
 /// Kept in managed state so the checkbox can be updated when Settings changes it.
 pub struct LoginItem(pub CheckMenuItem<Wry>);
 
+/// "Check for Updates…", renamed to "Install Update…" once one is found.
+struct UpdateItem(MenuItem<Wry>);
+
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let launch_at_login = app.autolaunch().is_enabled().unwrap_or(false);
     let login = CheckMenuItem::with_id(
@@ -27,6 +30,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         launch_at_login,
         None::<&str>,
     )?;
+    let updates = MenuItem::with_id(app, UPDATES, "Check for Updates…", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -43,12 +47,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &MenuItem::with_id(app, SETTINGS, "Settings…", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &login,
-            &MenuItem::with_id(app, UPDATES, "Check for Updates…", true, None::<&str>)?,
+            &updates,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, QUIT, "Quit InstantShot", true, None::<&str>)?,
         ],
     )?;
     app.manage(LoginItem(login));
+    app.manage(UpdateItem(updates));
 
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("InstantShot")
@@ -64,7 +69,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     log::error!("launch at login: {err}");
                 }
             }
-            UPDATES => crate::updater::check_now(app),
+            UPDATES => crate::updater::on_menu(app),
             QUIT => app.exit(0),
             _ => {}
         });
@@ -87,5 +92,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 pub fn sync_login_item(app: &AppHandle, enabled: bool) {
     if let Some(item) = app.try_state::<LoginItem>() {
         let _ = item.0.set_checked(enabled);
+    }
+}
+
+/// Offers `version` from the tray menu.
+pub fn show_update(app: &AppHandle, version: &str) {
+    if let Some(item) = app.try_state::<UpdateItem>() {
+        let _ = item.0.set_text(format!("Install Update {version}…"));
     }
 }

@@ -8,9 +8,11 @@ release.
 2. Commit, tag `vX.Y.Z`, and push the tag.
 3. When the workflow finishes, review the draft release and publish it.
 
-Installed copies check `latest.json` on the latest published release once a day (and from
-**Check for Updates…** in the tray menu or Settings), then ask before installing. Drafts are
-invisible to them, so publishing the release is what ships an update.
+Installed copies check `latest.json` on the latest published release shortly after launch, every
+six hours, and when Settings comes to the front after an hour (or from **Check for Updates…** in
+the tray menu or Settings). A found update is offered once in a dialog, then stays available as
+an **Update** button in Settings and **Install Update…** in the tray. Drafts are invisible to
+them, so publishing the release is what ships an update.
 
 ## Signing secrets
 

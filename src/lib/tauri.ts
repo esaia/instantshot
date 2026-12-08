@@ -54,6 +54,10 @@ const tauriApi = {
   ocrLanguageStatus: () => invoke<LanguageStatus>("ocr_language_status"),
   restartApp: () => invoke<void>("restart_app"),
   checkForUpdates: () => invoke<void>("check_for_updates"),
+  /** Version a check found and that isn't installed yet, or null. */
+  updateStatus: () => invoke<string | null>("update_status"),
+  /** Installs the found update and restarts; rejects only if that failed. */
+  installUpdate: () => invoke<void>("install_update"),
 
   // Screenshot editor. Images travel as raw bytes, never JSON.
   editorImage: () => invoke<ArrayBuffer>("editor_image"),

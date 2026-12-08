@@ -30,6 +30,8 @@
     "allow-ocr-language-status",
     "allow-open-permission-settings",
     "allow-restart-app",
-    "allow-check-for-updates"
+    "allow-check-for-updates",
+    "allow-update-status",
+    "allow-install-update"
   ]
 }

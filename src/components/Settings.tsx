@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSettings } from "../hooks/useSettings";
 import { formatShortcut } from "../lib/shortcut";
-import { api, openExternal } from "../lib/tauri";
+import { api, errorMessage, onEvent, openExternal } from "../lib/tauri";
 import type { LanguageStatus } from "../lib/types";
 import { PermissionBanner, PermissionChip, usePermissionState } from "./PermissionStatus";
 import { Keys, ShortcutInput } from "./ShortcutInput";
@@ -9,6 +9,63 @@ import { Button, Notice, Row, RowIcon, Section, Toggle } from "./ui";
 
 const GITHUB_URL = "https://github.com/esaia/instantshot";
 const WEBSITE_URL = "https://instantshot.vercel.app";
+
+/** A version found by the automatic checks, and installing it from Settings. */
+function useUpdate() {
+  const [version, setVersion] = useState<string | null>(null);
+  const [installing, setInstalling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Asked again whenever the window comes to the front (Rust re-checks if it's been a while).
+    const refresh = () => void api.updateStatus().then(setVersion, () => {});
+    refresh();
+    const off = onEvent<string>("update:available", setVersion);
+    window.addEventListener("focus", refresh);
+    return () => {
+      off();
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+
+  const install = () => {
+    setInstalling(true);
+    setError(null);
+    // Resolves only if installing failed; on success the app restarts.
+    api.installUpdate().then(
+      () => setInstalling(false),
+      (err) => {
+        setInstalling(false);
+        setError(`Couldn’t update: ${errorMessage(err)}`);
+      },
+    );
+  };
+
+  return { version, installing, error, install };
+}
+
+function Spinner() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-3.5 animate-spin" aria-hidden="true">
+      <circle
+        cx="8"
+        cy="8"
+        r="6"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.3"
+        strokeWidth="2"
+      />
+      <path
+        d="M14 8a6 6 0 0 0-6-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export function Settings() {
   const {
@@ -24,6 +81,7 @@ export function Settings() {
   } = useSettings();
   const languages = useLanguageStatus();
   const [permission, setPermission] = usePermissionState();
+  const updater = useUpdate();
 
   if (!settings || !info) return null;
   const isMac = info.platform === "macos";
@@ -53,7 +111,33 @@ export function Settings() {
             </span>
           </p>
         </div>
+        {updater.version && (
+          <Button variant="primary" onClick={updater.install} disabled={updater.installing}>
+            {updater.installing ? (
+              <>
+                <Spinner />
+                Updating…
+              </>
+            ) : (
+              <>
+                <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                  <path
+                    d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Update to v{updater.version}
+              </>
+            )}
+          </Button>
+        )}
       </header>
+
+      {updater.error && <Notice tone="error">{updater.error}</Notice>}
 
       {isMac && <PermissionBanner state={permission} onChange={setPermission} />}
 
@@ -254,14 +338,24 @@ export function Settings() {
         </Row>
         <Row
           label="Updates"
-          hint="InstantShot checks for new versions once a day and asks before installing."
+          hint={
+            updater.version
+              ? `Version ${updater.version} is ready to install. InstantShot restarts to finish.`
+              : "InstantShot checks for new versions automatically."
+          }
           icon={
             <RowIcon tint="blue">
               <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5" />
             </RowIcon>
           }
         >
-          <Button onClick={() => void api.checkForUpdates()}>Check for Updates</Button>
+          {updater.version ? (
+            <Button variant="primary" onClick={updater.install} disabled={updater.installing}>
+              {updater.installing ? "Updating…" : "Install and Restart"}
+            </Button>
+          ) : (
+            <Button onClick={() => void api.checkForUpdates()}>Check for Updates</Button>
+          )}
         </Row>
         <Row
           label="Links"

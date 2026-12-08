@@ -122,7 +122,7 @@ may occasionally ask you to re-confirm screen access. That prompt comes from mac
 ## Privacy
 
 InstantShot never uploads screenshots or text and has no analytics or telemetry. The only
-network request it makes is the daily update check against this repository's GitHub releases.
+network request it makes is the periodic update check against this repository's GitHub releases.
 
 - For text capture, pixels exist only in memory for the duration of one recognition.
 - A screenshot stays in memory while its editor is open and is written to disk only when you
